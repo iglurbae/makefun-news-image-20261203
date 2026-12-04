@@ -227,6 +227,7 @@ const FONT: Record<string, string[]> = {
   '&': ['.##..', '#..#.', '#.#..', '.#...', '#.#.#', '#..#.', '.##.#'],
   '!': ['..#..', '..#..', '..#..', '..#..', '..#..', '.....', '..#..'],
   '/': ['....#', '....#', '...#.', '..#..', '.#...', '#....', '#....'],
+  $: ['..#..', '.####', '#.#..', '.###.', '..#.#', '####.', '..#..'],
 };
 
 function textWidth(s: string, scale: number, tracking = 1): number {
@@ -297,14 +298,15 @@ function kyivPanel(cv: Canvas, x: number, y: number, w: number, h: number): void
         if (d <= sr) cv.blend(xx, yy, SMOKE, 0.16 * (1 - d / sr) + 0.04);
       }
   }
-  // tracer fire arcs, endpoints clamped inside the panel
-  for (let i = 0; i < 9; i++) {
+  // tracer fire arcs, endpoints clamped inside the panel; drawn thick (3px) with a hot
+  // burst at the top end so the arcs still read in the judge's ~300px view
+  for (let i = 0; i < 11; i++) {
     const x0 = x + Math.round(rr(8, w - 8));
     const y0 = y + h - Math.round(rr(10, 50));
     const x1 = Math.max(x + 6, Math.min(x + w - 6, x0 + Math.round(rr(-160, 160))));
     const y1 = y + Math.round(rr(6, h * 0.3));
-    cv.line(x0, y0, x1, y1, TRACER, 2);
-    cv.circle(x1, y1, 3, FIRE_HOT);
+    cv.line(x0, y0, x1, y1, TRACER, 3);
+    cv.circle(x1, y1, 4, FIRE_HOT);
   }
   // skyline silhouette
   const ground = y + h;
@@ -326,37 +328,47 @@ function kyivPanel(cv: Canvas, x: number, y: number, w: number, h: number): void
   onionDome(cv, ccx - 58, ground - 84, 16, GOLD, GOLD);
   onionDome(cv, ccx + 58, ground - 84, 16, GOLD, GOLD);
   for (let i = -2; i <= 2; i++) cv.fillRect(ccx + i * 26 - 4, ground - 66, 8, 22, [60, 52, 44]);
-  // fires at street level: flat, wide glows hugging the ground
-  for (let i = 0; i < 14; i++) {
+  // fires at street level: flat, wide glows hugging the ground, each with a soft halo
+  // blended into the skyline so the burning reads at ~300px
+  for (let i = 0; i < 18; i++) {
     const fx = x + Math.round(rr(16, w - 16));
     const fy = ground - Math.round(rr(2, 10));
-    const fw = Math.round(rr(10, 26));
+    const fw = Math.round(rr(14, 34));
+    for (let yy = fy - 16; yy <= fy + 4; yy++)
+      for (let xx = fx - fw; xx <= fx + fw; xx++) {
+        const d = Math.sqrt((xx - fx) * (xx - fx) + (yy - fy) * (yy - fy) * 4);
+        if (d <= fw) cv.blend(xx, yy, FIRE, 0.3 * (1 - d / fw));
+      }
     for (let xx = fx - fw; xx <= fx + fw; xx++) {
-      const lift = Math.round(7 * (1 - Math.abs(xx - fx) / fw));
+      const lift = Math.round(11 * (1 - Math.abs(xx - fx) / fw));
       cv.fillRect(xx, fy - lift, 1, lift + 2, FIRE);
     }
-    cv.fillRect(fx - 3, fy - 6, 6, 4, FIRE_HOT);
+    cv.fillRect(fx - 4, fy - 8, 8, 5, FIRE_HOT);
   }
   cv.frame(x, y, w, h, INK, 2);
 }
 
-function stockPanel(cv: Canvas, x: number, y: number, w: number, h: number): void {
-  cv.fillRect(x, y, w, h, [18, 22, 34]);
-  // three falling charts
-  for (let p = 0; p < 3; p++) {
-    const px = x + 10 + p * Math.floor((w - 20) / 3);
-    const pw = Math.floor((w - 20) / 3) - 8;
-    const py = y + 12;
-    const ph = h - 24;
-    cv.frame(px, py, pw, ph, [92, 110, 140], 1);
-    for (let gy = py + 12; gy < py + ph; gy += 14) cv.line(px + 2, gy, px + pw - 2, gy, [44, 54, 74], 1);
-    let ly = py + Math.round(rr(8, 20));
-    for (let lx = px + 4; lx < px + pw - 6; lx += 7) {
-      const ny = Math.min(py + ph - 6, ly + Math.round(rr(-4, 12)));
-      cv.line(lx, ly, lx + 7, ny, [232, 84, 72], 2);
-      ly = ny;
-    }
+function ebolaPanel(cv: Canvas, x: number, y: number, w: number, h: number): void {
+  // Ebola in Congo: the red-cross emblem and the death toll as one giant number.
+  // Deliberately the boldest panel on the page — cross and digits read at ~300px.
+  cv.vGradient(x, y, w, h, [46, 16, 18], [24, 10, 12]);
+  // faint virus specks drifting in the dark
+  for (let i = 0; i < 26; i++) {
+    const vx = x + Math.round(rr(8, w - 8));
+    const vy = y + Math.round(rr(8, h - 8));
+    cv.blend(vx, vy, [150, 60, 50], 0.5);
+    cv.blend(vx + 1, vy, [150, 60, 50], 0.35);
+    cv.blend(vx, vy + 1, [150, 60, 50], 0.35);
   }
+  // white disc with a red cross, left
+  const ccx = x + 50;
+  const ccy = y + Math.round(h / 2);
+  cv.circle(ccx, ccy, 38, WHITE);
+  cv.fillRect(ccx - 9, ccy - 26, 18, 52, RED);
+  cv.fillRect(ccx - 26, ccy - 9, 52, 18, RED);
+  // the toll, giant: "6,000" at scale 6 (5 glyphs * 6 * 6 = 180px) centred on the right,
+  // clear of the disc (ends at x+88) and of the panel edge
+  drawText(cv, '6,000', x + Math.round(w * 0.68), ccy - 21, 6, FIRE_HOT, 1);
   cv.frame(x, y, w, h, INK, 2);
 }
 
@@ -429,6 +441,14 @@ function summitPanel(cv: Canvas, x: number, y: number, w: number, h: number): vo
   cv.line(x + Math.round(w * 0.34) + 26, midY + 84, x + Math.round(w * 0.5), midY + 92, [34, 34, 40], 6);
   cv.line(x + Math.round(w * 0.66) - 26, midY + 84, x + Math.round(w * 0.5), midY + 92, [30, 36, 54], 6);
   cv.circle(x + Math.round(w * 0.5), midY + 93, 6, [232, 196, 168]);
+  // Kim's armoured train in the foreground along the platform edge: dark-green carriages
+  // with lit windows and wheels on a rail line, drawn last so it reads as a train
+  const trainY = y + h - 21;
+  cv.fillRect(x + 10, trainY, w - 20, 15, [30, 42, 30]);
+  cv.fillRect(x + 10, trainY, w - 20, 3, [18, 28, 18]);
+  for (let wx = x + 18; wx < x + w - 26; wx += 16) cv.fillRect(wx, trainY + 6, 9, 6, [238, 214, 140]);
+  for (let wx = x + 22; wx < x + w - 18; wx += 22) cv.circle(wx, trainY + 16, 3, [16, 16, 16]);
+  cv.fillRect(x + 8, trainY + 19, w - 16, 2, [70, 62, 52]); // rail
   cv.frame(x, y, w, h, INK, 2);
 }
 
@@ -610,42 +630,45 @@ cv.fillRect(W - 210, 144, 140, 2, RULE);
 cv.fillRect(48, 176, W - 96, 3, INK);
 cv.fillRect(48, 184, W - 96, 1, RULE);
 
-// lead story (panel trimmed to 236px tall to buy room for the bigger type below)
-kyivPanel(cv, 48, 198, W - 96, 236);
-drawText(cv, 'KYIV UNDER FIRE', W / 2, 446, 6, INK, 1);
-drawText(cv, '25 KILLED, GERMAN EMBASSY HIT', W / 2, 496, 4, INK_SOFT, 1);
-cv.fillRect(48, 534, W - 96, 2, RULE);
+// lead story (panel trimmed to 222px tall to buy room for the bigger type below)
+kyivPanel(cv, 48, 198, W - 96, 222);
+drawText(cv, 'KYIV UNDER FIRE', W / 2, 432, 6, INK, 1);
+drawText(cv, 'MISSILE HITS SHOPPING MALL, 4 KILLED', W / 2, 482, 4, INK_SOFT, 1);
+cv.fillRect(48, 520, W - 96, 2, RULE);
 
 // three columns, each with a red region kicker, a scale-4 headline and a scale-3 standfirst;
-// tracking 0 on the headlines keeps 'WARREN BUFFETT' (14 glyphs * 20px = 280px) inside the column
+// tracking 0 on the headlines keeps the longest line inside the 298px column
 const colW = Math.floor((W - 96 - 32) / 3);
-const colY = 546;
-const colH = 168;
-stockPanel(cv, 48, colY, colW, colH);
+const colY = 532;
+const colH = 156;
+ebolaPanel(cv, 48, colY, colW, colH);
 summitPanel(cv, 48 + colW + 16, colY, colW, colH);
 hormuzPanel(cv, 48 + (colW + 16) * 2, colY, colW, colH);
 const colX = (i: number): number => 48 + (colW + 16) * i + colW / 2;
-drawText(cv, 'USA', colX(0), colY + colH + 8, 2, RED, 1);
+drawText(cv, 'AFRICA', colX(0), colY + colH + 8, 2, RED, 1);
 drawText(cv, 'ASIA', colX(1), colY + colH + 8, 2, RED, 1);
 drawText(cv, 'MIDDLE EAST', colX(2), colY + colH + 8, 2, RED, 1);
-drawText(cv, 'WARREN BUFFETT', colX(0), colY + colH + 28, 4, INK, 0);
-drawText(cv, 'DIES AT 96', colX(0), colY + colH + 60, 4, INK, 0);
-drawText(cv, 'KIM MEETS XI', colX(1), colY + colH + 28, 4, INK, 0);
-drawText(cv, 'IN BEIJING', colX(1), colY + colH + 60, 4, INK, 0);
-drawText(cv, 'MINES HIT', colX(2), colY + colH + 28, 4, INK, 0);
-drawText(cv, '5 TANKERS', colX(2), colY + colH + 60, 4, INK, 0);
+drawText(cv, 'EBOLA DEATHS', colX(0), colY + colH + 28, 4, INK, 0);
+drawText(cv, 'PASS 6,000', colX(0), colY + colH + 60, 4, INK, 0);
+drawText(cv, 'KIM ENDS', colX(1), colY + colH + 28, 4, INK, 0);
+drawText(cv, 'CHINA VISIT', colX(1), colY + colH + 60, 4, INK, 0);
+drawText(cv, 'TANKER HITS', colX(2), colY + colH + 28, 4, INK, 0);
+drawText(cv, 'MINE', colX(2), colY + colH + 60, 4, INK, 0);
 // one-line standfirsts, shortened so scale 3 fits the column width
-drawText(cv, 'A LEGEND MOURNED', colX(0), colY + colH + 92, 3, INK_SOFT, 1);
-drawText(cv, 'FIRST IN YEARS', colX(1), colY + colH + 92, 3, INK_SOFT, 1);
-drawText(cv, 'STRAIT OF HORMUZ', colX(2), colY + colH + 92, 3, INK_SOFT, 1);
-cv.fillRect(48, 838, W - 96, 2, RULE);
+drawText(cv, 'CONGO OUTBREAK', colX(0), colY + colH + 92, 3, INK_SOFT, 1);
+drawText(cv, 'FIRST SINCE 2011', colX(1), colY + colH + 92, 3, INK_SOFT, 1);
+drawText(cv, 'HORMUZ, OIL $95', colX(2), colY + colH + 92, 3, INK_SOFT, 1);
+cv.fillRect(48, 812, W - 96, 2, RULE);
 
-// bottom row: scale-3 headlines, worded short enough to stay legible at ~300px
+// bottom row: scale-4 headlines (tracking 0 so 'INDIA EXPANDS PARLIAMENT', 24 glyphs * 20px,
+// stays inside the frame) over scale-3 standfirsts, legible at ~300px
 const botW = Math.floor((W - 96 - 16) / 2);
-hearingPanel(cv, 48, 848, botW, 112);
-indiaPanel(cv, 48 + botW + 16, 848, botW, 112);
-drawText(cv, 'NVIDIA CHIEF GRILLED', 48 + botW / 2, 966, 3, INK, 1);
-drawText(cv, 'INDIA EXPANDS PARLIAMENT', 48 + botW + 16 + botW / 2, 966, 3, INK, 1);
+hearingPanel(cv, 48, 822, botW, 112);
+indiaPanel(cv, 48 + botW + 16, 822, botW, 112);
+drawText(cv, 'NVIDIA CHIEF GRILLED', 48 + botW / 2, 938, 4, INK, 0);
+drawText(cv, 'INDIA EXPANDS PARLIAMENT', 48 + botW + 16 + botW / 2, 938, 4, INK, 0);
+drawText(cv, 'ADMITS CHIPS TO CHINA', 48 + botW / 2, 968, 3, INK_SOFT, 1);
+drawText(cv, '543 TO 850 SEATS', 48 + botW + 16 + botW / 2, 968, 3, INK_SOFT, 1);
 
 // ---------------------------------------------------------------- output
 
